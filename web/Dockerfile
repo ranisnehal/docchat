@@ -1,7 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package.json ./
-RUN npm install
-COPY . .
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/. .
 RUN npm run build
 CMD ["npm","start"]
