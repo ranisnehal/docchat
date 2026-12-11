@@ -103,3 +103,7 @@ See `CLAUDE.md` and `AI_NOTES.md`. The notes contain prompt history and real mis
 - API health: https://server-production-842785a3.up.railway.app/health
 
 Verified live: web returned HTTP 200, server returned `{"ok":true}` for `/health`, and a live signup request completed successfully through the web proxy to the server and PostgreSQL.
+
+## API-key-free mode
+
+When `LLM_API_KEY` is absent, DocChat uses deterministic local embeddings and extractive sentence matching instead of disabling the app. Answers remain scoped and every emitted quote is verified against source text. Setting `LLM_API_KEY` upgrades chat and embeddings to the configured OpenAI-compatible provider automatically.

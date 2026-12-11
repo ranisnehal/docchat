@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { SYSTEM, verifyClaims } from "./ask.js";
 import { chunkPage, hasPdfMagic } from "./ingest.js";
+import { chat } from "./llm.js";
 
 const src = [{ name: "policy.pdf", page: 2, content: "The office holiday is December 24." }];
 
@@ -78,5 +79,19 @@ describe("isolation and replacement", () => {
     expect(index).toContain("keyGenerator: (req) => req.ip ?? \"unknown\"");
     expect(index).toContain("file.mimetype !== \"application/pdf\"");
     expect(index).toContain("normalize(\"NFC\")");
+  });
+});
+
+describe("provider-free extractive chat fallback", () => {
+  it("provides a provider-free extractive answer from exact source sentences", async () => {
+    const previous = process.env.LLM_API_KEY;
+    delete process.env.LLM_API_KEY;
+    const raw = await chat("unused", JSON.stringify({
+      question: "What is the release code?",
+      sources: [{ source: 1, file: "release.pdf", page: 1, text: "The release code is ALPHA-007." }],
+    }));
+    const payload = JSON.parse(raw);
+    expect(payload.claims[0].quote).toBe("The release code is ALPHA-007");
+    if (previous) process.env.LLM_API_KEY = previous;
   });
 });

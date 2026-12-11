@@ -1,3 +1,10 @@
+import Studio from "./Studio";
+
+export default function Page() {
+  return <Studio />;
+}
+
+/* Legacy implementation retained in Git history.
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -159,3 +166,4 @@ export default function Page() {
     </main>
   );
 }
+*/
