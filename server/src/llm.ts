@@ -37,7 +37,12 @@ export async function embed(texts: string[]): Promise<string[]> {
 
 export async function chat(system: string, user: string): Promise<string> {
   if (!process.env.LLM_API_KEY) {
-    const payload = JSON.parse(user) as { question: string; sources: { source: number; file: string; page: number; text: string }[] };
+    let payload: { question: string; sources: { source: number; file: string; page: number; text: string }[] };
+    try {
+      payload = typeof user === "string" ? JSON.parse(user) : { question: "", sources: [] };
+    } catch {
+      payload = { question: "", sources: [] };
+    }
     const terms = (payload.question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((term) => term.length > 2);
     const candidates = payload.sources.flatMap((source) =>
       source.text.split(/[.!?\n]+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length >= 12).map((sentence) => {

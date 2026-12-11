@@ -38,10 +38,10 @@ export function verifyClaims(claims: unknown, src: { name: string; page: number;
 export async function ask(userId: number, question: string, documentIds: number[] | null = null) {
   const src = await retrieve(userId, question, documentIds);
   if (!src.length) return { found: false, claims: [], reason: "No relevant passages were found in the selected documents." };
-  const raw = await chat(SYSTEM, JSON.stringify({
-    question, sources: src.map((s, i) => ({ source: i + 1, file: s.name, page: s.page, text: s.content })),
-  }));
   try {
+    const raw = await chat(SYSTEM, JSON.stringify({
+      question, sources: src.map((s, i) => ({ source: i + 1, file: s.name, page: s.page, text: s.content })),
+    }));
     const { claims } = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
     // One unverifiable quote rejects the whole answer
     return verifyClaims(claims, src);
