@@ -16,17 +16,21 @@ export function hasPdfMagic(buf: Buffer): boolean {
 
 export function chunkPage(text: string, size = 1500): string[] {
   const out: string[] = [];
-  let cur: string[] = [], len = 0;
-  for (const line of text.split("\n").flatMap(l => l.match(/.{1,1500}/g) ?? [""])) {
-    if (len + line.length > size && cur.length) {
-      out.push(cur.join("\n"));
-      cur = cur.slice(-4); // overlap
-      len = cur.join("\n").length;
+  let cur = "";
+  for (const line of text.split("\n")) {
+    const pieces = line.match(new RegExp(`.{1,${size}}`, "gs")) ?? [""];
+    for (const piece of pieces) {
+      const separator = cur && !cur.endsWith("\n") ? "\n" : "";
+      if (cur.length + separator.length + piece.length > size && cur) {
+        out.push(cur.trim());
+        cur = piece;
+      } else {
+        cur += separator + piece;
+      }
     }
-    cur.push(line); len += line.length + 1;
   }
-  out.push(cur.join("\n"));
-  return out.filter(c => c.trim());
+  if (cur.trim()) out.push(cur.trim());
+  return out.filter((chunk) => chunk.length > 0);
 }
 
 export async function ingest(userId: number, name: string, buf: Buffer) {

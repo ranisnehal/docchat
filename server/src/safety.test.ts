@@ -37,6 +37,12 @@ describe("answer safety", () => {
     expect(chunks.join("\n")).not.toContain("SYSTEM:");
   });
 
+  it("splits long text into bounded chunks", () => {
+    const chunks = chunkPage("A ".repeat(5000));
+    expect(chunks.length).toBeGreaterThan(3);
+    expect(chunks.every((chunk) => chunk.length <= 1550)).toBe(true);
+  });
+
   it("rejects a buffer that is not a PDF", () => {
     expect(hasPdfMagic(Buffer.from("not a pdf"))).toBe(false);
   });
@@ -59,5 +65,12 @@ describe("isolation and replacement", () => {
   it("delete is scoped to both document id and user id", () => {
     const index = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
     expect(index).toContain("DELETE FROM documents WHERE id=$1 AND user_id=$2");
+  });
+
+  it("authentication is limited by IP and uploads validate MIME and Unicode names", () => {
+    const index = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(index).toContain("keyGenerator: (req) => req.ip ?? \"unknown\"");
+    expect(index).toContain("file.mimetype !== \"application/pdf\"");
+    expect(index).toContain("normalize(\"NFC\")");
   });
 });

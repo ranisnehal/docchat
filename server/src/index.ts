@@ -12,44 +12,63 @@ const SECRET = process.env.JWT_SECRET!;
 if (!SECRET) throw new Error("JWT_SECRET is required");
 const app = express();
 app.use(express.json(), cookies());
+const authLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  keyGenerator: (req) => req.ip ?? "unknown",
+});
 const limit = rateLimit({ windowMs: 60_000, limit: 20,
-  keyGenerator: (req, res) => String(res.locals.uid ?? req.body?.email ?? "anon") });
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  keyGenerator: (req, res) => String(res.locals.uid ?? req.ip ?? "anon") });
 
 const login = (res: Response, id: number) =>
   res.cookie("token", jwt.sign({ id }, SECRET, { expiresIn: "1d" }),
     { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" }).json({ ok: true });
 
-app.post("/auth/signup", limit, async (req, res) => {
+app.post("/auth/signup", authLimit, async (req, res) => {
   const { email, password } = req.body ?? {};
-  if (typeof email !== "string" || typeof password !== "string" || password.length < 8)
-    return void res.status(400).json({ error: "Email and a password of 8+ characters required" });
+  if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof password !== "string" || password.length < 8)
+    return void res.status(400).json({ error: "A valid email and a password of 8+ characters are required" });
   const r = await db.query("INSERT INTO users(email,hash) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING id",
-    [email.toLowerCase(), await bcrypt.hash(password, 12)]);
+    [email.trim().toLowerCase(), await bcrypt.hash(password, 12)]);
   if (!r.rows[0]) return void res.status(409).json({ error: "Could not sign up with that email" });
   login(res, r.rows[0].id);
 });
-app.post("/auth/login", limit, async (req, res) => {
+app.post("/auth/login", authLimit, async (req, res) => {
   const { email, password } = req.body ?? {};
-  const { rows } = await db.query("SELECT * FROM users WHERE email=$1", [String(email).toLowerCase()]);
+  if (typeof email !== "string" || typeof password !== "string")
+    return void res.status(400).json({ error: "Email and password required" });
+  const { rows } = await db.query("SELECT * FROM users WHERE email=$1", [email.trim().toLowerCase()]);
   if (!rows[0] || !(await bcrypt.compare(String(password), rows[0].hash)))
     return void res.status(401).json({ error: "Wrong email or password" });
   login(res, rows[0].id);
 });
-app.post("/auth/logout", (_req, res) => void res.clearCookie("token").json({ ok: true }));
+app.post("/auth/logout", (_req, res) => void res.clearCookie("token", { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" }).json({ ok: true }));
 
 app.use((req: Request, res: Response, next: NextFunction) => {
   try { res.locals.uid = (jwt.verify(req.cookies.token, SECRET) as { id: number }).id; next(); }
   catch { res.status(401).json({ error: "Please log in" }); }
 });
 
-const upload = multer({ limits: { fileSize: 15e6 } });
+const upload = multer({
+  limits: { fileSize: 15e6, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype !== "application/pdf") return cb(new Error("Attach a PDF"));
+    cb(null, true);
+  },
+});
 app.get("/documents", async (_req, res) => {
   const r = await db.query("SELECT id,name,uploaded_at FROM documents WHERE user_id=$1 ORDER BY uploaded_at DESC", [res.locals.uid]);
   res.json(r.rows);
 });
 app.post("/documents", limit, upload.single("file"), async (req, res) => {
   if (!req.file) return void res.status(400).json({ error: "Attach a PDF" });
-  await ingest(res.locals.uid, req.file.originalname, req.file.buffer);
+  const name = req.file.originalname.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0,255);
+  if (!name) return void res.status(400).json({ error: "A valid PDF filename is required" });
+  await ingest(res.locals.uid, name, req.file.buffer);
   res.json({ ok: true });
 });
 app.delete("/documents/:id", async (req, res) => {
@@ -61,9 +80,13 @@ app.post("/ask", limit, async (req, res) => {
   if (!q) return void res.status(400).json({ error: "Ask a question" });
   res.json(await ask(res.locals.uid, q));
 });
-app.use((e: Error, _q: Request, res: Response, _n: NextFunction) => {
+app.use((e: Error & { status?: number }, _q: Request, res: Response, _n: NextFunction) => {
   console.error(e.message);
-  res.status(400).json({ error: "Request failed. Check the file and try again." });
+  if (e.name === "MulterError" || e.message === "Attach a PDF")
+    return void res.status(400).json({ error: "Attach a valid PDF smaller than 15 MB" });
+  if (/PDF|text found|read this PDF/i.test(e.message))
+    return void res.status(400).json({ error: "Request failed. Check the PDF and try again." });
+  res.status(500).json({ error: "Server error. Please try again." });
 });
 
 await migrate();
