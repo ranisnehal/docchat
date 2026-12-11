@@ -2,16 +2,17 @@ import { db } from "./db.js";
 import { embed, chat } from "./llm.js";
 
 // Hybrid search (meaning + keywords), always scoped to one user
-async function retrieve(userId: number, q: string) {
+async function retrieve(userId: number, q: string, documentIds: number[] | null) {
   const [vec] = await embed([q]);
   const { rows } = await db.query(`
-    WITH mine AS (SELECT c.*, d.name FROM chunks c JOIN documents d ON d.id=c.document_id WHERE d.user_id=$1),
+    WITH mine AS (SELECT c.*, d.name FROM chunks c JOIN documents d ON d.id=c.document_id
+      WHERE d.user_id=$1 AND ($4::int[] IS NULL OR d.id=ANY($4))),
     v AS (SELECT id, row_number() OVER (ORDER BY embedding <=> $2) r FROM mine),
     k AS (SELECT id, row_number() OVER (ORDER BY ts_rank(to_tsvector('english',content), query) DESC) r
           FROM mine, (SELECT replace(plainto_tsquery('english',$3)::text,'&','|')::tsquery query) t
           WHERE to_tsvector('english',content) @@ query)
     SELECT m.name, m.page, m.content FROM mine m JOIN v USING(id) LEFT JOIN k USING(id)
-    ORDER BY 1.0/(60+v.r) + coalesce(1.0/(60+k.r),0) DESC LIMIT 8`, [userId, vec, q]);
+    ORDER BY 1.0/(60+v.r) + coalesce(1.0/(60+k.r),0) DESC LIMIT 8`, [userId, vec, q, documentIds]);
   return rows as { name: string; page: number; content: string }[];
 }
 
@@ -34,9 +35,9 @@ export function verifyClaims(claims: unknown, src: { name: string; page: number;
   return checked.every(Boolean) ? { found: true, claims: checked } : NONE;
 }
 
-export async function ask(userId: number, question: string) {
-  const src = await retrieve(userId, question);
-  if (!src.length) return NONE;
+export async function ask(userId: number, question: string, documentIds: number[] | null = null) {
+  const src = await retrieve(userId, question, documentIds);
+  if (!src.length) return { found: false, claims: [], reason: "No relevant passages were found in the selected documents." };
   const raw = await chat(SYSTEM, JSON.stringify({
     question, sources: src.map((s, i) => ({ source: i + 1, file: s.name, page: s.page, text: s.content })),
   }));

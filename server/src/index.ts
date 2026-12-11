@@ -47,6 +47,7 @@ app.post("/auth/login", authLimit, async (req, res) => {
   login(res, rows[0].id);
 });
 app.post("/auth/logout", (_req, res) => void res.clearCookie("token", { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" }).json({ ok: true }));
+app.get("/health", (_req, res) => res.json({ ok: true }));
 
 app.use((req: Request, res: Response, next: NextFunction) => {
   try { res.locals.uid = (jwt.verify(req.cookies.token, SECRET) as { id: number }).id; next(); }
@@ -78,7 +79,11 @@ app.delete("/documents/:id", async (req, res) => {
 app.post("/ask", limit, async (req, res) => {
   const q = String(req.body?.question ?? "").trim().slice(0, 1000);
   if (!q) return void res.status(400).json({ error: "Ask a question" });
-  res.json(await ask(res.locals.uid, q));
+  const rawIds = req.body?.documentIds;
+  const documentIds = rawIds == null ? null : (Array.isArray(rawIds)
+    ? [...new Set(rawIds.map((id: unknown) => Number(id)).filter((id: number) => Number.isInteger(id) && id > 0))]
+    : []);
+  res.json(await ask(res.locals.uid, q, documentIds));
 });
 app.use((e: Error & { status?: number }, _q: Request, res: Response, _n: NextFunction) => {
   console.error(e.message);

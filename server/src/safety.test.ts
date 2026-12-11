@@ -67,6 +67,12 @@ describe("isolation and replacement", () => {
     expect(index).toContain("DELETE FROM documents WHERE id=$1 AND user_id=$2");
   });
 
+  it("selected-document retrieval still requires user isolation", () => {
+    const ask = readFileSync(new URL("./ask.ts", import.meta.url), "utf8");
+    expect(ask).toContain("d.user_id=$1");
+    expect(ask).toContain("d.id=ANY($4)");
+  });
+
   it("authentication is limited by IP and uploads validate MIME and Unicode names", () => {
     const index = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
     expect(index).toContain("keyGenerator: (req) => req.ip ?? \"unknown\"");
