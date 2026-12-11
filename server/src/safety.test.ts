@@ -71,7 +71,7 @@ describe("isolation and replacement", () => {
   it("selected-document retrieval still requires user isolation", () => {
     const ask = readFileSync(new URL("./ask.ts", import.meta.url), "utf8");
     expect(ask).toContain("d.user_id=$1");
-    expect(ask).toContain("d.id=ANY($4)");
+    expect(ask).toMatch(/d\.id=ANY\(\$[34]\)/);
   });
 
   it("authentication is limited by IP and uploads validate MIME and Unicode names", () => {
@@ -92,6 +92,15 @@ describe("provider-free extractive chat fallback", () => {
     }));
     const payload = JSON.parse(raw);
     expect(payload.claims[0].quote).toBe("The release code is ALPHA-007");
+
+    const tableRaw = await chat("unused", JSON.stringify({
+      question: "What is the role of User 3?",
+      sources: [{ source: 1, file: "table.pdf", page: 1, text: "User      Role     Region   Status\nUser 3    Admin    North    Approved\nUser 30   Admin    North    Approved" }],
+    }));
+    const tablePayload = JSON.parse(tableRaw);
+    expect(tablePayload.claims[0].quote).toContain("User 3");
+    expect(tablePayload.claims[0].quote).not.toContain("User      Role");
+    expect(tablePayload.claims.every((claim: { quote: string }) => !claim.quote.includes("User 30"))).toBe(true);
     if (previous) process.env.LLM_API_KEY = previous;
   });
 });

@@ -44,7 +44,17 @@ export async function chat(system: string, user: string): Promise<string> {
       payload = { question: "", sources: [] };
     }
     const terms = (payload.question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((term) => term.length > 2);
-    const candidates = payload.sources.flatMap((source) =>
+    const identifiers = [...payload.question.matchAll(/\b([A-Za-z]+)\s+(\d+)\b/g)].map((match) => `${match[1].toLowerCase()} ${match[2]}`);
+    const exactRows = payload.sources.flatMap((source) =>
+      source.text.split(/\n+/).map((line) => line.trim()).filter((line) => {
+        const normalized = line.toLowerCase().replace(/\s+/g, " ");
+        return identifiers.some((identifier) => {
+          const [name, number] = identifier.split(" ");
+          return new RegExp(`(?:^|\\s)${name}\\s+${number}(?:\\s|$)`, "i").test(normalized);
+        });
+      }).map((line) => ({ source: source.source, text: line, quote: line, score: 100 }))
+    );
+    const candidates = exactRows.length ? exactRows : payload.sources.flatMap((source) =>
       source.text.split(/[.!?\n]+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length >= 12).map((sentence) => {
         const lower = sentence.toLowerCase();
         const score = terms.reduce((sum, term) => sum + (lower.includes(term) ? 1 : 0), 0);

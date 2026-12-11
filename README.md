@@ -102,7 +102,7 @@ See `CLAUDE.md` and `AI_NOTES.md`. The notes contain prompt history and real mis
 - App: https://web-production-7ed31203.up.railway.app
 - API health: https://server-production-842785a3.up.railway.app/health
 
-Verified live: web returned HTTP 200, server returned `{"ok":true}` for `/health`, and a live signup request completed successfully through the web proxy to the server and PostgreSQL.
+Verified live: web returned HTTP 200, server returned `{"ok":true}` for `/health`, live signup completed, a table-heavy PDF uploaded successfully, and asking for `User 3` returned the exact source row `User 3    Admin    South    Approved` with page 1 evidence.
 
 ## API-key-free mode
 

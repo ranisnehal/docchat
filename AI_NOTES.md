@@ -22,3 +22,5 @@
 - 2026-12-11 Product upgrade: added a provider-free 384-dimensional local embedding and extractive quote-backed chat fallback. It remains functional without an API key, while provider-backed embeddings/chat activate automatically when LLM_API_KEY is configured.
 - 2026-12-11 UI upgrade: replaced the generic starter interface with a branded Lexora workspace, drag-and-drop PDF upload, document scope controls, evidence cards, responsive mobile navigation, and a refined editorial visual system.
 - 2026-12-11 Test mistake: one fallback test passed an array/object pair to chat instead of JSON, causing a `[object Object]` parse failure. Caught by the Vitest suite and removed; the valid JSON fallback test passes.
+- 2026-12-11 Live RAG verification: signup and table-heavy PDF upload returned ok=true. The live keyless ask for `What is the role of User 3?` returned HTTP 200 and the exact quote `User 3    Admin    South    Approved`, page 1.
+- 2026-12-11 SQL fixes: keyless retrieval used $3 for document IDs instead of an unbound $3; provider retrieval retained $4. Exact identifier matching also prevents User 3 from matching User 30/31.

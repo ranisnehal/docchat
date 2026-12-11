@@ -4,14 +4,17 @@ import { embed, chat } from "./llm.js";
 // Hybrid search (meaning + keywords), always scoped to one user
 async function retrieve(userId: number, q: string, documentIds: number[] | null) {
   if (!process.env.LLM_API_KEY) {
+    const terms = [...new Set((q.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((term) => term.length > 2 && !["what","which","where","when","role","does","have","from","with"].includes(term)))];
     const { rows } = await db.query(`
       SELECT c.id, d.name, c.page, c.content
       FROM chunks c JOIN documents d ON d.id=c.document_id
       WHERE d.user_id=$1
-        AND ($4::int[] IS NULL OR d.id=ANY($4))
-      ORDER BY ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', $2)) DESC,
+        AND ($3::int[] IS NULL OR d.id=ANY($3))
+      ORDER BY (SELECT count(*) FROM unnest($4::text[]) term
+                WHERE lower(c.content) LIKE '%' || term || '%') DESC,
+               ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', $2)) DESC,
                c.document_id, c.page, c.id
-      LIMIT 8`, [userId, q, null, documentIds]);
+      LIMIT 8`, [userId, q, documentIds, terms]);
     return rows as { name: string; page: number; content: string }[];
   }
   const [vec] = await embed([q]);

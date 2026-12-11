@@ -85,8 +85,8 @@ app.post("/ask", limit, async (req, res) => {
     : []);
   res.json(await ask(res.locals.uid, q, documentIds));
 });
-app.use((e: Error & { status?: number }, _q: Request, res: Response, _n: NextFunction) => {
-  console.error(e.message);
+app.use((e: Error & { status?: number }, q: Request, res: Response, _n: NextFunction) => {
+  console.error(JSON.stringify({ method: q.method, path: q.path, name: e.name, message: e.message }));
   if (e.name === "MulterError" || e.message === "Attach a PDF")
     return void res.status(400).json({ error: "Attach a valid PDF smaller than 15 MB" });
   if (/PDF|text found|read this PDF/i.test(e.message))
