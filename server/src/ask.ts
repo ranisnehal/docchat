@@ -3,6 +3,17 @@ import { embed, chat } from "./llm.js";
 
 // Hybrid search (meaning + keywords), always scoped to one user
 async function retrieve(userId: number, q: string, documentIds: number[] | null) {
+  if (!process.env.LLM_API_KEY) {
+    const { rows } = await db.query(`
+      SELECT c.id, d.name, c.page, c.content
+      FROM chunks c JOIN documents d ON d.id=c.document_id
+      WHERE d.user_id=$1
+        AND ($4::int[] IS NULL OR d.id=ANY($4))
+      ORDER BY ts_rank(to_tsvector('english', c.content), plainto_tsquery('english', $2)) DESC,
+               c.document_id, c.page, c.id
+      LIMIT 8`, [userId, q, null, documentIds]);
+    return rows as { name: string; page: number; content: string }[];
+  }
   const [vec] = await embed([q]);
   const { rows } = await db.query(`
     WITH mine AS (SELECT c.*, d.name FROM chunks c JOIN documents d ON d.id=c.document_id
