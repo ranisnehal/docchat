@@ -10,7 +10,11 @@ const pdfText = (buf: Buffer) => new Promise<string>((res, rej) => {
   p.stdin?.end(buf);
 });
 
-function chunkPage(text: string, size = 1500): string[] {
+export function hasPdfMagic(buf: Buffer): boolean {
+  return buf.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
+export function chunkPage(text: string, size = 1500): string[] {
   const out: string[] = [];
   let cur: string[] = [], len = 0;
   for (const line of text.split("\n").flatMap(l => l.match(/.{1,1500}/g) ?? [""])) {
@@ -26,6 +30,7 @@ function chunkPage(text: string, size = 1500): string[] {
 }
 
 export async function ingest(userId: number, name: string, buf: Buffer) {
+  if (!hasPdfMagic(buf)) throw new Error("A PDF file is required");
   const pages = (await pdfText(buf)).split("\f");
   const chunks = pages.flatMap((t, i) => chunkPage(t).map(content => ({ page: i + 1, content })));
   if (!chunks.length) throw new Error("No text found. Scanned PDFs are not supported yet.");
