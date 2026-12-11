@@ -1,1 +1,1 @@
-{ "name":"web","scripts":{"build":"next build","start":"next start","typecheck":"tsc --noEmit"},"dependencies":{"next":"^15","react":"^19","react-dom":"^19","tailwindcss":"^4","@tailwindcss/postcss":"^4","typescript":"^5","@types/react":"^19","@types/node":"^22"} }
+{"name":"web","scripts":{"build":"next build","start":"next start","typecheck":"tsc --noEmit"},"dependencies":{"@tailwindcss/postcss":"^4","@types/node":"^22","@types/react":"^19","next":"^16.5.1","react":"^19","react-dom":"^19","tailwindcss":"^4","typescript":"^5"}}
