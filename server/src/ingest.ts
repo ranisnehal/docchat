@@ -1,0 +1,46 @@
+import { execFile } from "node:child_process";
+import { db } from "./db.js";
+import { embed } from "./llm.js";
+
+// -layout keeps table columns aligned
+const pdfText = (buf: Buffer) => new Promise<string>((res, rej) => {
+  const p = execFile("pdftotext", ["-layout", "-", "-"], { maxBuffer: 20e6, timeout: 30_000 },
+    (e, out) => (e ? rej(new Error("Could not read this PDF")) : res(out)));
+  p.stdin?.on("error", () => {});
+  p.stdin?.end(buf);
+});
+
+function chunkPage(text: string, size = 1500): string[] {
+  const out: string[] = [];
+  let cur: string[] = [], len = 0;
+  for (const line of text.split("\n").flatMap(l => l.match(/.{1,1500}/g) ?? [""])) {
+    if (len + line.length > size && cur.length) {
+      out.push(cur.join("\n"));
+      cur = cur.slice(-4); // overlap
+      len = cur.join("\n").length;
+    }
+    cur.push(line); len += line.length + 1;
+  }
+  out.push(cur.join("\n"));
+  return out.filter(c => c.trim());
+}
+
+export async function ingest(userId: number, name: string, buf: Buffer) {
+  const pages = (await pdfText(buf)).split("\f");
+  const chunks = pages.flatMap((t, i) => chunkPage(t).map(content => ({ page: i + 1, content })));
+  if (!chunks.length) throw new Error("No text found. Scanned PDFs are not supported yet.");
+  // Embed first: if this fails, the old version stays intact
+  const vectors = await embed(chunks.map(c => `${name}\n${c.content}`));
+  const c = await db.connect();
+  try {
+    await c.query("BEGIN");
+    await c.query("SELECT pg_advisory_xact_lock($1, hashtext($2))", [userId, name]);
+    await c.query("DELETE FROM documents WHERE user_id=$1 AND name=$2", [userId, name]);
+    const { rows } = await c.query("INSERT INTO documents(user_id,name) VALUES($1,$2) RETURNING id", [userId, name]);
+    for (let i = 0; i < chunks.length; i++)
+      await c.query("INSERT INTO chunks(document_id,page,content,embedding) VALUES($1,$2,$3,$4)",
+        [rows[0].id, chunks[i].page, chunks[i].content, vectors[i]]);
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK"); throw e; }
+  finally { c.release(); }
+}

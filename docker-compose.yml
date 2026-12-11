@@ -1,0 +1,16 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment: { POSTGRES_PASSWORD: postgres }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 3s, retries: 20 }
+  server:
+    build: ./server
+    env_file: .env
+    environment: { DATABASE_URL: "postgres://postgres:postgres@db:5432/postgres" }
+    depends_on: { db: { condition: service_healthy } }
+  web:
+    build: ./web
+    ports: ["3000:3000"]
+    depends_on: [server]
+volumes: { pgdata: {} }
