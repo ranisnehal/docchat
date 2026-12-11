@@ -18,3 +18,4 @@
 - 2026-12-11 Recruiter implementation: added selected-document retrieval, evidence cards, copyable source passages, refusal reasons, Caddy HTTPS configuration, production environment defaults, and README verification sections.
 - 2026-12-11 Verification: 12 server tests pass, both strict TypeScript checks pass, and Next.js production build passes. Live Docker Compose and provider answers remain unverified because the Docker engine/named pipe was unavailable.
 - 2026-12-11 Deployment mistake: Railway monorepo builds failed because service Dockerfiles copied `package.json` from the repository root. Docker context and Dockerfiles were corrected to copy `server/...` and `web/...`, and Docker Compose now uses the root context.
+- 2026-12-11 Live Railway result: web returned HTTP 200 at https://web-production-7ed31203.up.railway.app, server health returned {"ok":true}, and live signup returned {"ok":true} through Next.js proxy → Express → PostgreSQL.
