@@ -9,7 +9,7 @@ async function call(path: string, body: object): Promise<any> {
   return r.json();
 }
 
-function localEmbedding(text: string, dimensions = 384): string[] {
+function localEmbedding(text: string, dimensions = 384): number[] {
   const vector = new Array(dimensions).fill(0);
   const words = text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
   for (const word of words) {
@@ -22,7 +22,7 @@ function localEmbedding(text: string, dimensions = 384): string[] {
     vector[index] += 1;
   }
   const length = Math.sqrt(vector.reduce((sum, value) => sum + value * value, 0)) || 1;
-  return vector.map((value) => String(value / length));
+  return vector.map((value) => value / length);
 }
 
 export async function embed(texts: string[]): Promise<string[]> {
