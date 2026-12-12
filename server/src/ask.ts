@@ -101,7 +101,9 @@ export function verifyAnswer(payload: unknown, src: { name: string; page: number
   if (!evidence.length)
     return { found: false, answer: "", evidence: [], reason: "The proposed evidence could not be verified against the source text.", searched, verified: 0 };
 
-  const combinedEvidence = evidence.map((item) => norm(item.quote)).join(" ");
+  const combinedEvidence = evidence.map((item) => norm(item.quote)
+      .replace(/(^|\s)github\.com\//g, "$1https://github.com/"))
+      .join(" ");
   const urls = answer.match(/https?:\/\/[^\s]+/gi) ?? [];
   const partial = Boolean(result.partial) || urls.some((url) => !combinedEvidence.includes(norm(url.replace(/[.,;]+$/, ""))));
   if (partial) {

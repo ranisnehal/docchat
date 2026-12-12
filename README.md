@@ -124,3 +124,7 @@ When `LLM_API_KEY` is absent, DocChat uses deterministic local embeddings and ex
 ## Career and resume guidance
 
 Career questions are scoped to the selected resume and return evidence-linked claims covering target roles, strongest skills, quantified achievements, RAG portfolio work, study priorities, application sectors, and interview stories. These recommendations are grounded in resume passages and never presented as facts outside that evidence.
+
+## Exact document answers
+
+The keyless fallback prioritizes exact resume facts before generic ranking. GitHub, email, phone, experience, current role, company, skills, projects, certifications, education, and location questions are matched to source lines with direct evidence. Career questions receive longer resume-grounded guidance only when the question is explicitly about jobs or study.

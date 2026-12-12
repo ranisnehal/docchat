@@ -169,6 +169,14 @@ describe("answer verification", () => {
     expect(isAdviceQuestion("How can I improve this resume?")).toBe(true);
     expect(isAdviceQuestion("What is the GitHub URL?")).toBe(false);
   });
+
+  it("normalizes a bare GitHub domain into a full verified URL", () => {
+    const result = verifyAnswer({
+      answer: "The GitHub URL is https://github.com/ranisnehal.",
+      evidence: [{ quote: "me.snehalrani@gmail.com | +91 9905388083 | github.com/ranisnehal", source: 1 }],
+    }, [{ name: "resume.pdf", page: 1, content: "me.snehalrani@gmail.com | +91 9905388083 | github.com/ranisnehal" }]);
+    expect(result.found).toBe(true);
+  });
 });
 
 describe("PDF fixture extraction", () => {
