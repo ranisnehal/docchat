@@ -69,8 +69,8 @@ app.post("/documents", limit, upload.single("file"), async (req, res) => {
   if (!req.file) return void res.status(400).json({ error: "Attach a PDF" });
   const name = req.file.originalname.normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0,255);
   if (!name) return void res.status(400).json({ error: "A valid PDF filename is required" });
-  await ingest(res.locals.uid, name, req.file.buffer);
-  res.json({ ok: true });
+  const result = await ingest(res.locals.uid, name, req.file.buffer);
+  res.json({ ok: true, warning: result.warning, links: result.links });
 });
 app.delete("/documents/:id", async (req, res) => {
   const r = await db.query("DELETE FROM documents WHERE id=$1 AND user_id=$2", [Number(req.params.id) || 0, res.locals.uid]);
