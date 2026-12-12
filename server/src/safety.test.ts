@@ -123,6 +123,15 @@ describe("provider-free extractive chat fallback", () => {
     expect(careerPayload.claims.length).toBeGreaterThan(0);
     expect(careerPayload.claims.some((claim: { text: string }) => claim.text.includes("roles") || claim.text.includes("interviews") || claim.text.includes("portfolio"))).toBe(true);
     expect(careerPayload.claims.every((claim: { quote: string }) => claim.quote.includes("TypeScript") || claim.quote.includes("Full Stack Developer") || claim.quote.length >= 8)).toBe(true);
+    const detailedRaw = await chat("unused", JSON.stringify({
+      question: "How should I improve this resume and what should I study?",
+      sources: [{ source: 1, file: "resume.pdf", page: 1, text: "In my current role as Consultant at EY, I build React.js enterprise applications with REST APIs. At Accenture, I built React features that increased engagement by 30%. I hold RAG and Google Cloud certifications and built a chatbot. GDPR and CCPA compliance experience is included." }],
+    }));
+    const detailedPayload = JSON.parse(detailedRaw);
+    expect(detailedPayload.claims.some((claim: { text: string }) => claim.text.includes("30%") && claim.text.includes("headline"))).toBe(true);
+    expect(detailedPayload.claims.some((claim: { text: string }) => claim.text.includes("RAG") && claim.text.includes("production"))).toBe(true);
+    expect(detailedPayload.claims.some((claim: { text: string }) => claim.text.toLowerCase().includes("privacy") || claim.text.toLowerCase().includes("gdpr") || claim.text.toLowerCase().includes("ccpa"))).toBe(true);
+    expect(detailedPayload.claims.some((claim: { text: string }) => claim.text.toLowerCase().includes("where to apply") || claim.text.toLowerCase().includes("apply to"))).toBe(true);
     if (previous) process.env.LLM_API_KEY = previous;
   });
 });

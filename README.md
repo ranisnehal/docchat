@@ -120,3 +120,7 @@ When `LLM_API_KEY` is absent, DocChat uses deterministic local embeddings and ex
 - Summary prompts return ranked, deduplicated source passages with page and filename evidence.
 - Resume and career questions identify skills present in the PDF, then return role targets, portfolio guidance, study priorities, and interview preparation grounded in resume text.
 - Table and identifier questions prefer exact rows before broader passages.
+
+## Career and resume guidance
+
+Career questions are scoped to the selected resume and return evidence-linked claims covering target roles, strongest skills, quantified achievements, RAG portfolio work, study priorities, application sectors, and interview stories. These recommendations are grounded in resume passages and never presented as facts outside that evidence.

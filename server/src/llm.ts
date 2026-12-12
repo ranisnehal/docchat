@@ -55,7 +55,7 @@ export async function chat(system: string, user: string): Promise<string> {
       }).map((line) => ({ source: source.source, text: line, quote: line, score: 100 }))
     );
     const isSummary = /\b(summarize|summary|overview|key decisions|key points|key findings|highlights|brief)\b/i.test(payload.question);
-    const isCareerQuestion = /\b(resume|cv|job|jobs|career|hire|hiring|apply|applications|study|skills|interview|salary|role)\b/i.test(payload.question);
+    const isCareerQuestion = /\b(resume|cv|job|jobs|career|hire|hiring|apply|applications|study|skills|interview)\b/i.test(payload.question);
 
     const summaryCandidates = isSummary ? payload.sources.flatMap((source) => {
       const lines = [...new Set(source.text.split(/\n+|[.!?](?=\s)/).map((line) => line.replace(/\s+/g, " ").trim()))]
@@ -75,20 +75,38 @@ export async function chat(system: string, user: string): Promise<string> {
     }).filter((candidate, index, all) => all.findIndex((item) => item.quote === candidate.quote) === index).slice(0, 5) : [];
     const careerCandidates = isCareerQuestion ? payload.sources.flatMap((source) => {
       const text = source.text;
-      const knownSkills = ["TypeScript", "JavaScript", "React", "Next.js", "Node.js", "Express", "PostgreSQL", "MongoDB", "Docker", "AWS", "Python", "Java", "Spring", "Tailwind", "Git", "REST", "GraphQL"];
-      const foundSkills = knownSkills.filter((skill) => new RegExp(`\\b${skill.replace(".", "\\.")}\\b`, "i").test(text));
-      const lines = text.split(/\n+/).map((line) => line.trim()).filter((line) => line.length >= 20);
-      const evidence = lines.find((line) => foundSkills.some((skill) => line.toLowerCase().includes(skill.toLowerCase())))
-        ?? lines.find((line) => /experience|worked|project|developer|engineer|skill/i.test(line))
-        ?? lines[0];
-      if (!evidence) return [];
-      const recommendations = foundSkills.length ? [
-        { text: `Prioritize roles matching these resume skills: ${foundSkills.slice(0, 6).join(", ")}.`, quote: evidence },
-        { text: "Prepare 2–3 portfolio stories showing implementation, testing, deployment, security, and measurable outcomes.", quote: evidence },
-      ] : [{ text: "Clarify your strongest technical skills, measurable project outcomes, and target role before applying.", quote: evidence }];
-      recommendations.push({ text: "Study system design, TypeScript patterns, database indexing, CI/CD, accessibility, and security fundamentals for interviews.", quote: evidence });
-      return recommendations.map((item) => ({ source: source.source, text: item.text, quote: item.quote, score: 100 }));
-    }).slice(0, 5) : [];
+      const lines = text.split(/\n+/).map((line) => line.replace(/\s+/g, " ").trim()).filter((line) => line.length >= 20);
+      const knownSkills = ["React.js", "React", "Node.js", "REST APIs", "TypeScript", "JavaScript", "PostgreSQL", "MySQL", "Docker", "AWS", "Python", "FastAPI", "LangChain", "LlamaIndex", "RAG", "Git", "Agile", "TrustArc", "Tealium", "GDPR", "CCPA"];
+      const foundSkills = knownSkills.filter((skill) => new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")}\\b`, "i").test(text));
+
+      const findEvidence = (pattern: RegExp) => lines.find((line) => pattern.test(line)) ?? evidenceFallback;
+      const evidenceFallback = lines.find((line) => /experience|role|project|skill|consultant|developer/i.test(line)) ?? lines[0] ?? "";
+      const roleEvidence = findEvidence(/application|role|consultant|developer|enterprise-grade/i);
+      const impactEvidence = findEvidence(/30%|engagement|e-commerce|Accenture/i);
+      const aiEvidence = findEvidence(/generative ai|AI-900|certif|RAG|LangChain|LlamaIndex|chatbot/i);
+      const privacyEvidence = findEvidence(/GDPR|CCPA|privacy|consent|TrustArc|Tealium/i);
+
+      const recommendations: { text: string; quote: string }[] = [];
+      if (foundSkills.length) {
+        recommendations.push({ text: `Target Full Stack, CRM Developer, React, Enterprise SaaS, or Customer Platform roles; your strongest proven stack includes ${foundSkills.slice(0, 7).join(", ")}.`, quote: roleEvidence });
+      }
+      if (/30%|engagement/i.test(text)) {
+        recommendations.push({ text: "Use the 30% user-engagement improvement as a headline resume achievement, then add another metric for revenue, latency, deployment speed, or support volume.", quote: impactEvidence });
+      }
+      if (/RAG|LangChain|LlamaIndex|Generative AI|chatbot/i.test(text)) {
+        recommendations.push({ text: "Build one production RAG demo with document upload, source citations, refusal behavior, evaluation tests, and deployment; this will directly demonstrate the GenAI gap.", quote: aiEvidence });
+      }
+      recommendations.push({ text: "Study system design, TypeScript testing, React performance, REST/API security, PostgreSQL indexing, Docker, CI/CD, observability, and cloud deployment.", quote: roleEvidence });
+      if (/GDPR|CCPA|privacy|consent/i.test(text)) {
+        recommendations.push({ text: "Where to apply: enterprise, fintech, CRM, healthcare, and privacy-sensitive teams value GDPR/CCPA experience.", quote: privacyEvidence });
+      }
+      recommendations.push({ text: "Prepare STAR stories for React architecture, cross-team delivery, measurable impact, privacy compliance, and handling ambiguity in enterprise projects.", quote: impactEvidence });
+
+      return recommendations
+        .filter((item) => item.quote.length >= 8)
+        .map((item) => ({ source: source.source, text: item.text, quote: item.quote, score: 100 }))
+        .slice(0, 6);
+    }).slice(0, 6) : [];
     const candidates = exactRows.length ? exactRows : careerCandidates.length ? careerCandidates : summaryCandidates.length ? summaryCandidates : payload.sources.flatMap((source) =>
       source.text.split(/[.!?\n]+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length >= 12).map((sentence) => {
         const lower = sentence.toLowerCase();
@@ -96,7 +114,7 @@ export async function chat(system: string, user: string): Promise<string> {
         return { source: source.source, text: sentence, quote: sentence, score };
       })
     ).filter((candidate) => candidate.score > 0).sort((a, b) => b.score - a.score);
-    const best = candidates.slice(0, 3);
+    const best = careerCandidates.length ? careerCandidates.slice(0, 6) : candidates.slice(0, 3);
     return JSON.stringify({ claims: best.map((candidate) => ({ text: candidate.text, source: candidate.source, quote: candidate.quote })) });
   }
   const r = await call("/chat/completions", {

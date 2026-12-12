@@ -32,6 +32,7 @@ export default function Studio() {
   const [copied, setCopied] = useState("");
   const [dragging, setDragging] = useState(false);
   const [activeNav, setActiveNav] = useState("chat");
+  const [showLibrary, setShowLibrary] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function api(path: string, init?: RequestInit) {
@@ -72,7 +73,7 @@ export default function Studio() {
     const body = new FormData(); body.append("file", file);
     run("Reading & indexing", async () => {
       await api("/documents", { method: "POST", body });
-      setTurns([]); setActiveNav("chat"); await load();
+      setTurns([]); setActiveNav("chat"); setShowLibrary(false); await load();
     });
   }
 
@@ -139,7 +140,8 @@ export default function Studio() {
         <button className="rail-logout" onClick={() => run("Signing out", async () => { await api("/auth/logout", { method: "POST" }); setDocs(null); setTurns([]); setSelected([]); })}><Icon name="logout"/><span>Sign out</span></button>
       </aside>
 
-      <aside className="library-panel">
+      <aside className={`library-panel ${showLibrary ? "library-open" : ""}`}>
+        <button className="library-close" type="button" onClick={() => setShowLibrary(false)} aria-label="Close library">×</button>
         <div className="panel-top"><div><p>PRIVATE LIBRARY</p><h2>Documents</h2></div><span className="document-count">{docs.length}</span></div>
         <label className={`drop-zone ${dragging ? "dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={drop}>
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" onChange={(event) => upload(event.target.files?.[0])} />
@@ -159,7 +161,23 @@ export default function Studio() {
       </aside>
 
       <section className="conversation-panel">
-        <header className="conversation-header"><div><p>{selected.length ? `${selected.length} DOCUMENT${selected.length === 1 ? "" : "S"} IN SCOPE` : "ALL PRIVATE DOCUMENTS"}</p><h1>Research workspace</h1></div><div className="workspace-metrics"><span><b>{verifiedAnswers}</b> answers</span><span><b>{verifiedClaims}</b> citations</span><div className="secure-badge"><span></span><Icon name="lock" size={13}/> Private session</div></div></header>
+        <header className="conversation-header">
+          <div className="conversation-title">
+            <button className="mobile-library-button" type="button" onClick={() => setShowLibrary(true)}>
+              <Icon name="grid" size={17}/>
+              <span>Library</span>
+            </button>
+            <div>
+              <p>{selected.length ? `${selected.length} DOCUMENT${selected.length === 1 ? "" : "S"} IN SCOPE` : "ALL PRIVATE DOCUMENTS"}</p>
+              <h1>Research workspace</h1>
+            </div>
+          </div>
+          <div className="workspace-metrics">
+            <span><b>{verifiedAnswers}</b> answers</span>
+            <span><b>{verifiedClaims}</b> citations</span>
+            <div className="secure-badge"><span></span><Icon name="lock" size={13}/> Private session</div>
+          </div>
+        </header>
 
         <div className="conversation-scroll">
           {!turns.length ? (
