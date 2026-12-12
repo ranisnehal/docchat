@@ -24,3 +24,4 @@
 - 2026-12-11 Test mistake: one fallback test passed an array/object pair to chat instead of JSON, causing a `[object Object]` parse failure. Caught by the Vitest suite and removed; the valid JSON fallback test passes.
 - 2026-12-11 Live RAG verification: signup and table-heavy PDF upload returned ok=true. The live keyless ask for `What is the role of User 3?` returned HTTP 200 and the exact quote `User 3    Admin    South    Approved`, page 1.
 - 2026-12-11 SQL fixes: keyless retrieval used $3 for document IDs instead of an unbound $3; provider retrieval retained $4. Exact identifier matching also prevents User 3 from matching User 30/31.
+- 2026-12-12 Live verification: the assignment PDF summary now prioritizes wrong-answer safety and privacy passages. The resume-only live query for a 4-year full-stack resume returned exact TypeScript/React/Next.js/Node.js/Express/PostgreSQL evidence plus role, portfolio, and study recommendations.

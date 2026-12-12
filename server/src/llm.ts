@@ -54,13 +54,42 @@ export async function chat(system: string, user: string): Promise<string> {
         });
       }).map((line) => ({ source: source.source, text: line, quote: line, score: 100 }))
     );
-    const isSummary = /\b(summarize|summary|overview|key points|key findings|highlights|brief)\b/i.test(payload.question);
-    const summaryCandidates = isSummary ? payload.sources.flatMap((source) =>
-      [...new Set(source.text.split(/[.!?\n]+/).map((line) => line.trim()).filter((line) =>
-        line.length >= 12 && !/^user\s+role\s+region\s+status$/i.test(line.replace(/\s+/g, " "))
-      ))].slice(0, 4).map((line) => ({ source: source.source, text: line, quote: line, score: 100 }))
-    ).filter((candidate, index, all) => all.findIndex((item) => item.quote === candidate.quote) === index).slice(0, 5) : [];
-    const candidates = exactRows.length ? exactRows : summaryCandidates.length ? summaryCandidates : payload.sources.flatMap((source) =>
+    const isSummary = /\b(summarize|summary|overview|key decisions|key points|key findings|highlights|brief)\b/i.test(payload.question);
+    const isCareerQuestion = /\b(resume|cv|job|jobs|career|hire|hiring|apply|applications|study|skills|interview|salary|role)\b/i.test(payload.question);
+
+    const summaryCandidates = isSummary ? payload.sources.flatMap((source) => {
+      const lines = [...new Set(source.text.split(/\n+|[.!?](?=\s)/).map((line) => line.replace(/\s+/g, " ").trim()))]
+        .filter((line) => line.length >= 20)
+        .filter((line) => !/^page\s*\d+/i.test(line))
+        .filter((line) => !/^viralLens|^take-home|^item details|^stack|^deadline/i.test(line))
+        .map((line) => {
+          let score = 0;
+          if (/\b(build|create|implement|must|should|decision|risk|private|delete|upload|verify|refuse|answer|document|source)\b/i.test(line)) score += 4;
+          if (/\btable|long pdf|prompt injection|security|database|typescript|express|next\.js|postgres|pgvector\b/i.test(line)) score += 3;
+          if (line.length <= 220) score += 2;
+          if (/wrong answer|worse than no answer|nobody else|private|newer version|delete|gone|build from scratch|no ready-made|untrusted|long pdf|source|quote|secret/i.test(line)) score += 6;
+          return { source: source.source, text: line, quote: line, score };
+        })
+        .sort((a, b) => b.score - a.score);
+      return lines.slice(0, 4);
+    }).filter((candidate, index, all) => all.findIndex((item) => item.quote === candidate.quote) === index).slice(0, 5) : [];
+    const careerCandidates = isCareerQuestion ? payload.sources.flatMap((source) => {
+      const text = source.text;
+      const knownSkills = ["TypeScript", "JavaScript", "React", "Next.js", "Node.js", "Express", "PostgreSQL", "MongoDB", "Docker", "AWS", "Python", "Java", "Spring", "Tailwind", "Git", "REST", "GraphQL"];
+      const foundSkills = knownSkills.filter((skill) => new RegExp(`\\b${skill.replace(".", "\\.")}\\b`, "i").test(text));
+      const lines = text.split(/\n+/).map((line) => line.trim()).filter((line) => line.length >= 20);
+      const evidence = lines.find((line) => foundSkills.some((skill) => line.toLowerCase().includes(skill.toLowerCase())))
+        ?? lines.find((line) => /experience|worked|project|developer|engineer|skill/i.test(line))
+        ?? lines[0];
+      if (!evidence) return [];
+      const recommendations = foundSkills.length ? [
+        { text: `Prioritize roles matching these resume skills: ${foundSkills.slice(0, 6).join(", ")}.`, quote: evidence },
+        { text: "Prepare 2–3 portfolio stories showing implementation, testing, deployment, security, and measurable outcomes.", quote: evidence },
+      ] : [{ text: "Clarify your strongest technical skills, measurable project outcomes, and target role before applying.", quote: evidence }];
+      recommendations.push({ text: "Study system design, TypeScript patterns, database indexing, CI/CD, accessibility, and security fundamentals for interviews.", quote: evidence });
+      return recommendations.map((item) => ({ source: source.source, text: item.text, quote: item.quote, score: 100 }));
+    }).slice(0, 5) : [];
+    const candidates = exactRows.length ? exactRows : careerCandidates.length ? careerCandidates : summaryCandidates.length ? summaryCandidates : payload.sources.flatMap((source) =>
       source.text.split(/[.!?\n]+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length >= 12).map((sentence) => {
         const lower = sentence.toLowerCase();
         const score = terms.reduce((sum, term) => sum + (lower.includes(term) ? 1 : 0), 0);

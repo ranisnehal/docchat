@@ -114,3 +114,9 @@ The login page includes a **Use demo** action that fills these credentials. New 
 ## API-key-free mode
 
 When `LLM_API_KEY` is absent, DocChat uses deterministic local embeddings and extractive sentence matching instead of disabling the app. Answers remain scoped and every emitted quote is verified against source text. Setting `LLM_API_KEY` upgrades chat and embeddings to the configured OpenAI-compatible provider automatically.
+
+## Document and resume intelligence
+
+- Summary prompts return ranked, deduplicated source passages with page and filename evidence.
+- Resume and career questions identify skills present in the PDF, then return role targets, portfolio guidance, study priorities, and interview preparation grounded in resume text.
+- Table and identifier questions prefer exact rows before broader passages.

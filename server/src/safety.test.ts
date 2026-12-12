@@ -111,4 +111,18 @@ describe("provider-free extractive chat fallback", () => {
     expect(summaryPayload.claims.some((claim: { quote: string }) => claim.quote.includes("project begins"))).toBe(true);
     if (previous) process.env.LLM_API_KEY = previous;
   });
+
+  it("includes resume-backed skill evidence in career guidance", async () => {
+    const previous = process.env.LLM_API_KEY;
+    delete process.env.LLM_API_KEY;
+    const careerRaw = await chat("unused", JSON.stringify({
+      question: "How can I improve this resume and land a full-stack job?",
+      sources: [{ source: 1, file: "resume.pdf", page: 1, text: "Full Stack Developer with 4 years experience. Built applications using TypeScript, React, Node.js, PostgreSQL, Docker and AWS." }],
+    }));
+    const careerPayload = JSON.parse(careerRaw);
+    expect(careerPayload.claims.length).toBeGreaterThan(0);
+    expect(careerPayload.claims.some((claim: { text: string }) => claim.text.includes("roles") || claim.text.includes("interviews") || claim.text.includes("portfolio"))).toBe(true);
+    expect(careerPayload.claims.every((claim: { quote: string }) => claim.quote.includes("TypeScript") || claim.quote.includes("Full Stack Developer") || claim.quote.length >= 8)).toBe(true);
+    if (previous) process.env.LLM_API_KEY = previous;
+  });
 });

@@ -96,8 +96,11 @@ export default function Studio() {
     setCopied(key); window.setTimeout(() => setCopied(""), 1500);
   }
 
+  const verifiedAnswers = turns.filter((turn) => turn.found).length;
+  const verifiedClaims = turns.reduce((count, turn) => count + (turn.found ? turn.claims.length : 0), 0);
+
   if (!docs) return (
-    <main className="auth-shell">
+    <main className="auth-shell min-h-screen selection:bg-emerald-200 selection:text-emerald-950">
       <section className="auth-brand">
         <div className="brand-lockup"><div className="brand-mark"><Icon name="file" size={20}/></div><span>LEXORA</span></div>
         <div className="auth-showcase">
@@ -126,7 +129,7 @@ export default function Studio() {
   );
 
   return (
-    <main className="workspace-shell">
+    <main className="workspace-shell min-h-screen antialiased selection:bg-emerald-200 selection:text-emerald-950">
       <aside className="rail">
         <div className="rail-brand"><div className="brand-mark small"><Icon name="grid" size={17}/></div><span>LEXORA</span></div>
         <nav>
@@ -156,16 +159,16 @@ export default function Studio() {
       </aside>
 
       <section className="conversation-panel">
-        <header className="conversation-header"><div><p>{selected.length ? `${selected.length} DOCUMENT${selected.length === 1 ? "" : "S"} IN SCOPE` : "ALL PRIVATE DOCUMENTS"}</p><h1>Research workspace</h1></div><div className="secure-badge"><span></span><Icon name="lock" size={13}/> Private session</div></header>
+        <header className="conversation-header"><div><p>{selected.length ? `${selected.length} DOCUMENT${selected.length === 1 ? "" : "S"} IN SCOPE` : "ALL PRIVATE DOCUMENTS"}</p><h1>Research workspace</h1></div><div className="workspace-metrics"><span><b>{verifiedAnswers}</b> answers</span><span><b>{verifiedClaims}</b> citations</span><div className="secure-badge"><span></span><Icon name="lock" size={13}/> Private session</div></div></header>
 
         <div className="conversation-scroll">
           {!turns.length ? (
             <div className="empty-conversation">
               <div className="empty-orb"><Icon name="file" size={30}/></div>
               <p>What would you like to verify?</p>
-              <span>Ask about contracts, policies, reports, or manuals.</span>
+              <span>Ask about contracts, policies, resumes, reports, or manuals.</span>
               <div className="suggestions">
-                {["Summarize the key decisions", "Which risks should I review?", "What deadlines are mentioned?"] .map((prompt) => <button key={prompt} onClick={() => { const input = document.querySelector<HTMLInputElement>("input[name='q']"); if (input) { input.value = prompt; input.focus(); } }}>{prompt}<Icon name="arrow" size={15}/></button>)}
+                {["Summarize the key decisions", "Which risks should I review?", "What deadlines are mentioned?", "How can I improve this resume?", "What should I study for a full-stack job?"] .map((prompt) => <button key={prompt} onClick={() => { const input = document.querySelector<HTMLInputElement>("input[name='q']"); if (input) { input.value = prompt; input.focus(); } }}>{prompt}<Icon name="arrow" size={15}/></button>)}
               </div>
             </div>
           ) : <div className="turns">{turns.map((turn, turnIndex) => (
