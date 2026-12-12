@@ -3,8 +3,17 @@
 import { useEffect, useRef, useState, type FormEvent, type DragEvent, type ReactNode } from "react";
 
 type Doc = { id: number; name: string; uploaded_at: string };
-type Claim = { text: string; quote: string; file: string; page: number };
-type Turn = { q: string; found: boolean; claims: Claim[]; reason?: string };
+type Evidence = { quote: string; file: string; page: number };
+type Turn = {
+  q: string;
+  found: boolean;
+  answer?: string;
+  evidence?: Evidence[];
+  reason?: string;
+  searched?: number;
+  verified?: number;
+  partial?: boolean;
+};
 
 function Icon({ name, size = 18 }: { name: "grid" | "folder" | "chat" | "upload" | "trash" | "logout" | "copy" | "lock" | "arrow" | "file" | "check"; size?: number }) {
   const paths: Record<string, ReactNode> = {
@@ -33,6 +42,7 @@ export default function Studio() {
   const [dragging, setDragging] = useState(false);
   const [activeNav, setActiveNav] = useState("chat");
   const [showLibrary, setShowLibrary] = useState(false);
+  const [uploadWarning, setUploadWarning] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function api(path: string, init?: RequestInit) {
@@ -72,7 +82,9 @@ export default function Studio() {
     if (file.size > 15 * 1024 * 1024) { setError("PDFs must be smaller than 15 MB."); return; }
     const body = new FormData(); body.append("file", file);
     run("Reading & indexing", async () => {
-      await api("/documents", { method: "POST", body });
+      setUploadWarning("");
+      const uploadResult = await api("/documents", { method: "POST", body });
+      if (uploadResult.warning) setUploadWarning(uploadResult.warning);
       setTurns([]); setActiveNav("chat"); setShowLibrary(false); await load();
     });
   }
@@ -92,13 +104,13 @@ export default function Studio() {
     });
   }
 
-  async function copySource(claim: Claim, key: string) {
-    await navigator.clipboard.writeText(`“${claim.quote}” — ${claim.file}, page ${claim.page}`);
+  async function copySource(evidence: Evidence, key: string) {
+    await navigator.clipboard.writeText(`“${evidence.quote}” — ${evidence.file}, page ${evidence.page}`);
     setCopied(key); window.setTimeout(() => setCopied(""), 1500);
   }
 
   const verifiedAnswers = turns.filter((turn) => turn.found).length;
-  const verifiedClaims = turns.reduce((count, turn) => count + (turn.found ? turn.claims.length : 0), 0);
+  const verifiedClaims = turns.reduce((count, turn) => count + (turn.found ? (turn.evidence?.length ?? 0) : 0), 0);
 
   if (!docs) return (
     <main className="auth-shell min-h-screen selection:bg-emerald-200 selection:text-emerald-950">
@@ -147,12 +159,20 @@ export default function Studio() {
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" onChange={(event) => upload(event.target.files?.[0])} />
           <div className="upload-circle"><Icon name="upload"/></div><b>Add a document</b><span>Drop PDF here · 15 MB max</span>
         </label>
+        {uploadWarning && <div className="upload-warning"><b>Instruction-like text detected</b><p>{uploadWarning}</p></div>}
 
-        <div className="scope-header"><span>SEARCH SCOPE</span>{selected.length > 0 && <button onClick={() => setSelected([])}>Clear</button>}</div>
+        <div className="scope-header">
+          <span>SEARCH SCOPE</span>
+          {selected.length > 0 && <button onClick={() => setSelected([])}>Clear</button>}
+        </div>
         <div className="document-list">
           {docs.map((doc) => (
             <div className={`document-row ${selected.includes(doc.id) ? "selected" : ""}`} key={doc.id}>
-              <button className="document-select" onClick={() => setSelected((current) => current.includes(doc.id) ? current.filter((id) => id !== doc.id) : [...current, doc.id])}><span className="document-icon"><Icon name="file" size={17}/></span><span className="document-meta"><b title={doc.name}>{doc.name}</b><small>{new Date(doc.uploaded_at).toLocaleDateString(undefined, { month:"short", day:"numeric" })}</small></span><span className="select-check">{selected.includes(doc.id) && <Icon name="check" size={13}/>}</span></button>
+              <button className="document-select" onClick={() => setSelected((current) => current.includes(doc.id) ? current.filter((id) => id !== doc.id) : [...current, doc.id])}>
+                <span className="document-icon"><Icon name="file" size={17}/></span>
+                <span className="document-meta"><b title={doc.name}>{doc.name}</b><small>{new Date(doc.uploaded_at).toLocaleDateString(undefined, { month:"short", day:"numeric" })}</small></span>
+                <span className="select-check">{selected.includes(doc.id) && <Icon name="check" size={13}/>}</span>
+              </button>
               <button className="delete-document" title="Delete document" onClick={() => { if (confirm(`Permanently delete ${doc.name}?`)) run("Deleting", async () => { await api(`/documents/${doc.id}`, { method:"DELETE" }); setSelected((current) => current.filter((id) => id !== doc.id)); setTurns([]); await load(); }); }}><Icon name="trash" size={15}/></button>
             </div>
           ))}
@@ -186,13 +206,40 @@ export default function Studio() {
               <p>What would you like to verify?</p>
               <span>Ask about contracts, policies, resumes, reports, or manuals.</span>
               <div className="suggestions">
-                {["Summarize the key decisions", "Which risks should I review?", "What deadlines are mentioned?", "How can I improve this resume?", "What should I study for a full-stack job?"] .map((prompt) => <button key={prompt} onClick={() => { const input = document.querySelector<HTMLInputElement>("input[name='q']"); if (input) { input.value = prompt; input.focus(); } }}>{prompt}<Icon name="arrow" size={15}/></button>)}
+                {["Summarize the key decisions", "What are the skills listed?", "What is the GitHub URL?", "How many years of experience?", "What is the current role?"] .map((prompt) => <button key={prompt} onClick={() => { const input = document.querySelector<HTMLInputElement>("input[name='q']"); if (input) { input.value = prompt; input.focus(); } }}>{prompt}<Icon name="arrow" size={15}/></button>)}
               </div>
             </div>
           ) : <div className="turns">{turns.map((turn, turnIndex) => (
             <article className="turn" key={turnIndex}>
               <div className="question-row"><div className="avatar">YOU</div><h2>{turn.q}</h2></div>
-              {!turn.found ? <div className="refusal"><div className="refusal-mark">!</div><div><b>Answer withheld</b><p>{turn.reason ?? "The available evidence is insufficient or could not be verified."}</p></div></div> : <div className="answer"><div className="answer-label"><Icon name="check" size={15}/> Verified answer</div><div className="claims">{turn.claims.map((claim, claimIndex) => { const key = `${turnIndex}-${claimIndex}`; return <section className="source-card" key={key}><p className="claim-text">{claim.text}</p><blockquote><span>EXACT SOURCE</span><p>{claim.quote}</p></blockquote><div className="source-footer"><button onClick={() => document.getElementById(`source-${key}`)?.scrollIntoView({ behavior:"smooth" })}><Icon name="file" size={14}/>{claim.file}<i>·</i>p. {claim.page}</button><button onClick={() => copySource(claim, key)}><Icon name="copy" size={14}/>{copied === key ? "Copied" : "Copy evidence"}</button></div></section>; })}</div></div>}
+              {!turn.found ? (
+                <div className="refusal">
+                  <div className="refusal-mark">!</div>
+                  <div><b>{turn.partial ? "Only partial evidence found" : "Answer withheld"}</b><p>{turn.reason ?? "The available evidence is insufficient or could not be verified."}</p></div>
+                </div>
+              ) : (
+                <div className="answer">
+                  <div className="answer-label"><Icon name="check" size={15}/> Verified answer</div>
+                  <p className="direct-answer">{turn.answer}</p>
+                  <div className="claims">
+                    {(turn.evidence ?? []).map((evidence, evidenceIndex) => {
+                      const key = `${turnIndex}-${evidenceIndex}`;
+                      return <section id={`source-${key}`} className="source-card" key={key}>
+                        <blockquote><span>EXACT SOURCE</span><p>{evidence.quote}</p></blockquote>
+                        <div className="source-footer">
+                          <button onClick={() => document.getElementById(`source-${key}`)?.scrollIntoView({ behavior:"smooth", block:"center" })}><Icon name="file" size={14}/>{evidence.file}<i>·</i>p. {evidence.page}</button>
+                          <button onClick={() => copySource(evidence, key)}><Icon name="copy" size={14}/>{copied === key ? "Copied" : "Copy evidence"}</button>
+                        </div>
+                      </section>;
+                    })}
+                  </div>
+                  <div className="trust-panel" aria-label="Answer trust details">
+                    <div><span>{turn.searched ?? 0}</span><small>passages searched</small></div>
+                    <div><span>{turn.verified ?? 0}</span><small>quotes verified</small></div>
+                    <div><span>Exact</span><small>evidence mode</small></div>
+                  </div>
+                </div>
+              )}
             </article>
           ))}</div>}
         </div>
