@@ -104,6 +104,13 @@ See `CLAUDE.md` and `AI_NOTES.md`. The notes contain prompt history and real mis
 
 Verified live: web returned HTTP 200, server returned `{"ok":true}` for `/health`, live signup completed, a table-heavy PDF uploaded successfully, and asking for `User 3` returned the exact source row `User 3    Admin    South    Approved` with page 1 evidence.
 
+## Demo account
+
+- Email: `demo@lexora.app`
+- Password: `LexoraDemo123!`
+
+The login page includes a **Use demo** action that fills these credentials. New users can still select **Create a private workspace** to create their own account.
+
 ## API-key-free mode
 
 When `LLM_API_KEY` is absent, DocChat uses deterministic local embeddings and extractive sentence matching instead of disabling the app. Answers remain scoped and every emitted quote is verified against source text. Setting `LLM_API_KEY` upgrades chat and embeddings to the configured OpenAI-compatible provider automatically.

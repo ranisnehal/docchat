@@ -54,7 +54,13 @@ export async function chat(system: string, user: string): Promise<string> {
         });
       }).map((line) => ({ source: source.source, text: line, quote: line, score: 100 }))
     );
-    const candidates = exactRows.length ? exactRows : payload.sources.flatMap((source) =>
+    const isSummary = /\b(summarize|summary|overview|key points|key findings|highlights|brief)\b/i.test(payload.question);
+    const summaryCandidates = isSummary ? payload.sources.flatMap((source) =>
+      [...new Set(source.text.split(/[.!?\n]+/).map((line) => line.trim()).filter((line) =>
+        line.length >= 12 && !/^user\s+role\s+region\s+status$/i.test(line.replace(/\s+/g, " "))
+      ))].slice(0, 4).map((line) => ({ source: source.source, text: line, quote: line, score: 100 }))
+    ).filter((candidate, index, all) => all.findIndex((item) => item.quote === candidate.quote) === index).slice(0, 5) : [];
+    const candidates = exactRows.length ? exactRows : summaryCandidates.length ? summaryCandidates : payload.sources.flatMap((source) =>
       source.text.split(/[.!?\n]+/).map((sentence) => sentence.trim()).filter((sentence) => sentence.length >= 12).map((sentence) => {
         const lower = sentence.toLowerCase();
         const score = terms.reduce((sum, term) => sum + (lower.includes(term) ? 1 : 0), 0);

@@ -101,6 +101,14 @@ describe("provider-free extractive chat fallback", () => {
     expect(tablePayload.claims[0].quote).toContain("User 3");
     expect(tablePayload.claims[0].quote).not.toContain("User      Role");
     expect(tablePayload.claims.every((claim: { quote: string }) => !claim.quote.includes("User 30"))).toBe(true);
+
+    const summaryRaw = await chat("unused", JSON.stringify({
+      question: "Summarize this PDF",
+      sources: [{ source: 1, file: "summary.pdf", page: 1, text: "The project begins in January. The team approved the final budget. Delivery is planned for December." }],
+    }));
+    const summaryPayload = JSON.parse(summaryRaw);
+    expect(summaryPayload.claims.length).toBeGreaterThan(0);
+    expect(summaryPayload.claims.some((claim: { quote: string }) => claim.quote.includes("project begins"))).toBe(true);
     if (previous) process.env.LLM_API_KEY = previous;
   });
 });

@@ -6,7 +6,7 @@ type Doc = { id: number; name: string; uploaded_at: string };
 type Claim = { text: string; quote: string; file: string; page: number };
 type Turn = { q: string; found: boolean; claims: Claim[]; reason?: string };
 
-function Icon({ name, size = 18 }: { name: "grid" | "folder" | "chat" | "upload" | "trash" | "logout" | "copy" | "spark" | "lock" | "arrow" | "file" | "check"; size?: number }) {
+function Icon({ name, size = 18 }: { name: "grid" | "folder" | "chat" | "upload" | "trash" | "logout" | "copy" | "lock" | "arrow" | "file" | "check"; size?: number }) {
   const paths: Record<string, ReactNode> = {
     grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
     folder: <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>,
@@ -15,7 +15,6 @@ function Icon({ name, size = 18 }: { name: "grid" | "folder" | "chat" | "upload"
     trash: <><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="m6 7 1 13h10l1-13"/></>,
     logout: <><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></>,
     copy: <><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></>,
-    spark: <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7zM19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/>,
     lock: <><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></>,
     arrow: <><path d="M5 12h14"/><path d="m14 7 5 5-5 5"/></>,
     file: <><path d="M14 2H6a2 2 0 0 0-2 2v16h16V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></>,
@@ -100,7 +99,7 @@ export default function Studio() {
   if (!docs) return (
     <main className="auth-shell">
       <section className="auth-brand">
-        <div className="brand-lockup"><div className="brand-mark"><Icon name="spark" size={20}/></div><span>LEXORA</span></div>
+        <div className="brand-lockup"><div className="brand-mark"><Icon name="file" size={20}/></div><span>LEXORA</span></div>
         <div className="auth-showcase">
           <div className="eyebrow"><span></span> Evidence intelligence</div>
           <h1>Turn documents into <em>decisions.</em></h1>
@@ -121,6 +120,7 @@ export default function Studio() {
           <button className="primary-auth" value="login" disabled={!!busy}><span>{busy || "Continue"}</span><Icon name="arrow"/></button>
           <button className="secondary-auth" value="signup" disabled={!!busy}>Create a private workspace</button>
         </form>
+        <div className="demo-card"><div><span>DEMO ACCOUNT</span><b>demo@lexora.app</b><small>Password: LexoraDemo123!</small></div><button type="button" onClick={() => { const form = document.querySelector<HTMLFormElement>(".auth-form"); if (form) { const email = form.elements.namedItem("email") as HTMLInputElement; const password = form.elements.namedItem("password") as HTMLInputElement; email.value = "demo@lexora.app"; password.value = "LexoraDemo123!"; } }}>Use demo</button></div>
       </section>
     </main>
   );
@@ -128,7 +128,7 @@ export default function Studio() {
   return (
     <main className="workspace-shell">
       <aside className="rail">
-        <div className="rail-brand"><div className="brand-mark small"><Icon name="spark" size={17}/></div><span>LEXORA</span></div>
+        <div className="rail-brand"><div className="brand-mark small"><Icon name="grid" size={17}/></div><span>LEXORA</span></div>
         <nav>
           <button className={activeNav === "chat" ? "active" : ""} onClick={() => setActiveNav("chat") }><Icon name="chat"/><span>Ask</span></button>
           <button className={activeNav === "documents" ? "active" : ""} onClick={() => setActiveNav("documents") }><Icon name="folder"/><span>Library</span></button>
@@ -161,7 +161,7 @@ export default function Studio() {
         <div className="conversation-scroll">
           {!turns.length ? (
             <div className="empty-conversation">
-              <div className="empty-orb"><Icon name="spark" size={30}/></div>
+              <div className="empty-orb"><Icon name="file" size={30}/></div>
               <p>What would you like to verify?</p>
               <span>Ask about contracts, policies, reports, or manuals.</span>
               <div className="suggestions">
@@ -171,7 +171,7 @@ export default function Studio() {
           ) : <div className="turns">{turns.map((turn, turnIndex) => (
             <article className="turn" key={turnIndex}>
               <div className="question-row"><div className="avatar">YOU</div><h2>{turn.q}</h2></div>
-              {!turn.found ? <div className="refusal"><div className="refusal-mark">!</div><div><b>Answer withheld</b><p>{turn.reason ?? "The available evidence is insufficient or could not be verified."}</p></div></div> : <div className="answer"><div className="answer-label"><Icon name="spark" size={15}/> Verified answer</div><div className="claims">{turn.claims.map((claim, claimIndex) => { const key = `${turnIndex}-${claimIndex}`; return <section className="source-card" key={key}><p className="claim-text">{claim.text}</p><blockquote><span>EXACT SOURCE</span><p>{claim.quote}</p></blockquote><div className="source-footer"><button onClick={() => document.getElementById(`source-${key}`)?.scrollIntoView({ behavior:"smooth" })}><Icon name="file" size={14}/>{claim.file}<i>·</i>p. {claim.page}</button><button onClick={() => copySource(claim, key)}><Icon name="copy" size={14}/>{copied === key ? "Copied" : "Copy evidence"}</button></div></section>; })}</div></div>}
+              {!turn.found ? <div className="refusal"><div className="refusal-mark">!</div><div><b>Answer withheld</b><p>{turn.reason ?? "The available evidence is insufficient or could not be verified."}</p></div></div> : <div className="answer"><div className="answer-label"><Icon name="check" size={15}/> Verified answer</div><div className="claims">{turn.claims.map((claim, claimIndex) => { const key = `${turnIndex}-${claimIndex}`; return <section className="source-card" key={key}><p className="claim-text">{claim.text}</p><blockquote><span>EXACT SOURCE</span><p>{claim.quote}</p></blockquote><div className="source-footer"><button onClick={() => document.getElementById(`source-${key}`)?.scrollIntoView({ behavior:"smooth" })}><Icon name="file" size={14}/>{claim.file}<i>·</i>p. {claim.page}</button><button onClick={() => copySource(claim, key)}><Icon name="copy" size={14}/>{copied === key ? "Copied" : "Copy evidence"}</button></div></section>; })}</div></div>}
             </article>
           ))}</div>}
         </div>
